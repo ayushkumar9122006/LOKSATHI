@@ -4,8 +4,8 @@ output "ec2_public_ip" {
 }
 
 output "n8n_url" {
-  description = "n8n editor URL (HTTP). After DuckDNS+Caddy setup, use https://<your-subdomain>.duckdns.org"
-  value       = "http://${aws_eip.haq.public_ip}:5678"
+  description = "Address Caddy answers on. n8n is reached through its own hostname (see server/README.md)"
+  value       = "http://${aws_eip.haq.public_ip}"
 }
 
 output "ssh_command" {

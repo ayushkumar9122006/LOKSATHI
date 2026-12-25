@@ -176,7 +176,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=AQ...........xxxx",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=YOUR_GEMINI_API_KEY",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -203,7 +203,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const ctx = $('Build Classifier Request').first().json;\nlet intent = 'SMALLTALK';\ntry {\n  const raw = $json.candidates?.[0]?.content?.parts?.[0]?.text || '';\n  intent = JSON.parse(raw.replace(/```json|```/g, '').trim()).intent || 'SMALLTALK';\n} catch (e) { /* default SMALLTALK */ }\nreturn [{ json: { ...ctx, intent } }];"
+        "jsCode": "const ctx = $('Build Classifier Request').first().json;\nlet intent = 'SMALLTALK';\ntry {\n  const raw = $json.candidates?.[0]?.content?.parts?.[0]?.text || '';\n  intent = JSON.parse(raw.replace(/```json|```/g, '').trim()).intent || 'SMALLTALK';\n} catch (e) { /* default SMALLTALK */ }\n// Exact words the bot itself asks for must not depend on the LLM.\nconst said = String(ctx.text || '').trim().toLowerCase();\nif (/^(jama|जमा)(\\s|$)/.test(said)) intent = 'SUBMITTED';\nreturn [{ json: { ...ctx, intent } }];"
       },
       "name": "Parse Intent",
       "type": "n8n-nodes-base.code",
@@ -309,6 +309,29 @@
               },
               "renameOutput": true,
               "outputKey": "OTP_REPLY"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "SUBMITTED",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "SUBMITTED"
             }
           ]
         },
@@ -328,7 +351,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const t = $json.text;\nconst prompt = `Extract profile fields from this message. Output ONLY JSON with any of: { name, age, gender (male|female|other), marital_status (married|widowed|single|divorced), annual_income (number, INR), category (GEN|OBC|SC|ST), district, state (2-letter code, e.g. RJ), occupation }. Use null for absent fields, never guess income. Message: ${t}`;\nreturn [{ json: { ...$json, body: { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2000, thinkingConfig: { thinkingBudget: 0 } } } } }];"
+        "jsCode": "const t = $json.text;\nconst prompt = `Extract profile fields from this message. Output ONLY JSON with any of: { name, age, gender (male|female|other), marital_status (married|widowed|single|divorced), annual_income (number, INR), category (GEN|EWS|BC|EBC|OBC|SC|ST), district, state (2-letter code, e.g. BR, RJ), occupation (student|farmer|labourer|self_employed|salaried|homemaker|unemployed|retired), education_level (below_10|class_10|class_12|diploma|graduate|postgraduate), currently_studying (yes|no), owns_farmland (yes|no), income_tax_payer (yes|no), govt_employee (yes|no|group_d), has_lpg_connection (yes|no), pregnant_or_new_mother (yes|no), disability (yes|no), disability_percent (number), daughter_marriage (yes|no), breadwinner_died (yes|no), caring_for_orphan (yes|no) }. Use null for absent fields, never guess income. Message: ${t}`;\nreturn [{ json: { ...$json, body: { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2000, thinkingConfig: { thinkingBudget: 0 } } } } }];"
       },
       "name": "Build Field Extract",
       "type": "n8n-nodes-base.code",
@@ -342,7 +365,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=AQ...............xxxxxxxxx",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=YOUR_GEMINI_API_KEY",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -441,7 +464,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "WITH app AS (\n  INSERT INTO applications (user_id, scheme_id, state, deadline_at, tier)\n  SELECT $1, (SELECT (payload->>'scheme_id') FROM events WHERE user_id = $1 AND kind = 'matches_offered' ORDER BY id DESC LIMIT 1), 'ready', now(), NULL\n  RETURNING id\n)\nINSERT INTO events (application_id, user_id, kind, payload)\nSELECT id, $1, 'consent', jsonb_build_object('via', 'telegram') FROM app\nRETURNING application_id;",
+        "query": "WITH offer AS (\n  SELECT payload->>'scheme_id' AS scheme_id FROM events\n  WHERE user_id = $1 AND kind = 'matches_offered' ORDER BY id DESC LIMIT 1\n), app AS (\n  INSERT INTO applications (user_id, scheme_id, state, deadline_at, tier)\n  SELECT $1, o.scheme_id, 'ready', now() + interval '1 day', NULL FROM offer o\n  WHERE o.scheme_id IS NOT NULL AND NOT EXISTS (\n    SELECT 1 FROM applications a WHERE a.user_id = $1 AND a.scheme_id = o.scheme_id\n      AND a.state NOT IN ('rejected', 'closed'))\n  RETURNING id\n), logged AS (\n  INSERT INTO events (application_id, user_id, kind, payload)\n  SELECT id, $1, 'consent', jsonb_build_object('via', 'telegram') FROM app\n  RETURNING application_id\n)\nSELECT (SELECT application_id FROM logged) AS application_id,\n  CASE WHEN EXISTS (SELECT 1 FROM logged) THEN NULL\n       WHEN EXISTS (SELECT 1 FROM offer) THEN 'Is yojana ka aavedan pehle se chal raha hai. Sthiti jaanne ke liye \"status\" likhein.'\n       ELSE 'Pehle apne baare mein bataiye, tab main sahi yojana dhundh sakta hoon.' END AS reply;",
         "options": {
           "queryReplacement": "={{ $json.user_id }}"
         }
@@ -666,6 +689,62 @@
       ],
       "id": "21d9b6ef-e85d-4212-b3a6-8adbca0d06c8",
       "name": "Run Executor"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.application_id }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "New Application?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        110,
+        458
+      ],
+      "id": "b1f0c7aa-1111-4a51-9c1e-0a5e10c5a001"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH app AS (\n  SELECT id, scheme_id FROM applications\n  WHERE user_id = $1 AND state IN ('pdf_sent', 'prepared') ORDER BY state_since DESC LIMIT 1\n), moved AS (\n  SELECT transition(app.id, 'submitted',\n    now() + (COALESCE((SELECT (s.config->'slas'->>'acknowledge_days')::int FROM schemes s WHERE s.id = app.scheme_id), 15) || ' days')::interval,\n    jsonb_build_object('via', 'telegram', 'reported_by', 'citizen')) FROM app\n)\nSELECT CASE WHEN (SELECT count(*) FROM moved) > 0\n  THEN 'Theek hai, maine likh liya ki aapne form jama kar diya hai. Main samay par yaad dilaunga.'\n  ELSE 'Mujhe jama karne ke liye taiyaar koi aavedan nahi mila.' END AS reply;",
+        "options": {
+          "queryReplacement": "={{ $json.user_id }}"
+        }
+      },
+      "name": "Mark Submitted",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        0,
+        628
+      ],
+      "id": "b1f0c7aa-1111-4a51-9c1e-0a5e10c5a002",
+      "credentials": {
+        "postgres": {
+          "id": "TLeZmF5anlfPjFme",
+          "name": "Postgres account"
+        }
+      },
+      "notes": "The citizen replied JAMA: they submitted the form themselves."
     }
   ],
   "pinData": {},
@@ -815,6 +894,13 @@
         ],
         [
           {
+            "node": "Mark Submitted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
             "node": "Telegram Reply",
             "type": "main",
             "index": 0
@@ -892,7 +978,7 @@
       "main": [
         [
           {
-            "node": "Run Executor",
+            "node": "New Application?",
             "type": "main",
             "index": 0
           }
@@ -900,6 +986,35 @@
       ]
     },
     "Forward OTP to Worker": {
+      "main": [
+        [
+          {
+            "node": "Telegram Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Application?": {
+      "main": [
+        [
+          {
+            "node": "Run Executor",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Submitted": {
       "main": [
         [
           {

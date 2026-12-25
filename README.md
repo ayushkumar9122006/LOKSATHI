@@ -1,192 +1,200 @@
-# Haq — हक़
+# LOKSATHI
 
-**The AI agent that claims, tracks, and fights for what is rightfully yours.**
+**Making public services easier for everyone.** सबके लिए आसान सरकारी सेवाएँ।
 
-> 800 million Indians are owed $210B in benefits across 13,000+ welfare schemes.
-> Most never claim it — not because they don't qualify, but because nobody helps them
-> navigate the bureaucracy. Haq is a Personal Institutional Agent that represents
-> ordinary citizens, autonomously, the way a CA represents the wealthy.
+LOKSATHI helps people in Bihar find state and central government schemes, understand whether they may qualify, get their documents ready, and follow their application. It works in Hindi and English, on a phone or a computer.
 
-**Live demo:** [t.me/haqadhikarbot](https://t.me/haqadhikarbot) · message it in Hindi or English.
+It is an independent helper, not a government website. It never submits an application: the citizen always does that on the official portal or at the office.
 
----
+![Dashboard](docs/screenshots/dashboard.png)
 
-## Why
+## 1. The problem
 
-A University of Chicago field experiment with 1,200+ pension-eligible widows in Delhi found:
-*information alone* helped only the literate few — *hands-on mediation* was what actually moved money into the hands of the most vulnerable. Today that mediation is done by expensive human agents at hundreds of rupees per application. Haq does it as AI, at under ₹10 per application.
+Many people miss benefits because the rules are scattered, the language is hard, a certificate is missing or too old, or a rejection is never explained. Someone who has a helper gets through; someone who does not often gives up.
 
-Existing players stop at discovery (MyScheme, EasyGov) or use human field-agents (Haqdarshak). **Nobody built the agentic layer** — a system that autonomously fills forms, pulls documents, tracks status over weeks, follows up with departments, and escalates rejections, end-to-end. That's what Haq is.
+## 2. Features
 
-## What it does today (V0)
+- **Find schemes** by keyword, state, type of help, education, work and income, and compare up to four.
+- **Check eligibility**, even without an account. Every condition is shown with its result and official source.
+- **Recommendations** with a score you can read: 80 points for conditions met, 20 for documents in hand.
+- **Documents**: upload a PDF or photo, check what was read, correct it, confirm it. Or just mark "I have this at home".
+- **Readiness**: what is ready, missing, expired or still to be checked for each scheme.
+- **Preparation**: review your details, then download a PDF checklist in Hindi or English.
+- **Tracking**: status, history, notes, own deadlines and reminders. Statuses are what the citizen records, not live government data.
+- **Rejection help**: explains the reason, compares it with your details and drafts a letter you can edit.
+- **Assistant** in Hindi, Hinglish and English.
+- **Action plan and notifications** based on your own applications and documents.
+- **Telegram bot**: the original n8n workflows, fixed and using the same eligibility engine.
 
-A live, deployed Telegram bot that:
+## 3. Architecture
 
-- **Understands Hindi text and document photos.** Send a voice description or an Aadhaar photo — fields are extracted and a profile built.
-- **Matches you to real schemes.** A deterministic eligibility engine (zero LLM at decision time, zero hallucination) ranks 12 real Rajasthan + Central welfare schemes by `payout ÷ effort`.
-- **Explains in fluent Hindi.** Top matches arrive in plain language with exact rupee amounts.
-- **Generates a branded, pre-filled government-style PDF** on consent, ready to print, sign, and submit.
-- **Tracks the application as a state machine** stored as an event-sourced log in Postgres.
-- **Auto-drafts a CPGRAMS grievance letter** when a department misses its statutory decision window. Sentinel cron runs hourly to detect breaches and act on the user's behalf.
-- **Scales as configuration.** Adding scheme #500 is one `INSERT` on the `schemes` table, not a code deploy.
+```mermaid
+flowchart LR
+  W[Web app<br>React] --> A[LOKSATHI API<br>Express]
+  T[Telegram] --> N[n8n<br>5 workflows]
+  A --> D[(Postgres)]
+  N --> D
+  A --> P[PDF service<br>Flask]
+  N --> P
+  A --> F[(Encrypted files)]
+  A -. only with permission .-> G[Gemini]
+  N --> G
+  E[Eligibility engine<br>one file] --> A
+  E -- npm run sync-engine --> N
+```
 
-## Architecture
+Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Database: [db/README.md](db/README.md).
 
-![Architecture](docs/architecture.svg)
-
-| Component | Role |
+| Part | Technology |
 |---|---|
-| **Telegram** | Channel layer (WhatsApp Business is the V1 target — Telegram is V0 because it needs no approval). |
-| **Caddy** | TLS termination via automatic Let's Encrypt; reverse-proxies to n8n. |
-| **n8n** | Orchestration — 5 workflows (Inbound, Profiler, Matcher, Executor, Sentinel) over Postgres. |
-| **Gemini 3.5 Flash** | Vision (document OCR), intent classification, vernacular Hindi explainer, grievance drafting. Used only where reasoning is needed — never for eligibility decisions. |
-| **Eligibility engine** | Pure deterministic JavaScript inside an n8n code node. Annualizes benefits (monthly × 12, insurance × 0.01) and ranks by `score ÷ effort`. No LLM tokens at runtime. |
-| **PDF service** | Flask + reportlab. POST `/fill` returns a branded, pre-filled application form per scheme. |
-| **Supabase Postgres** | The state layer: `users`, `schemes` (JSONB configs), `documents`, `applications` (state machine), `events` (append-only log). |
-| **AWS EC2 t3.small** | Single Mumbai-region instance running the Docker stack (n8n + pdf + caddy). Provisioned via Terraform. |
+| Web app | React 19, Vite, React Router, plain CSS |
+| API | Node.js, Express 5, `pg` |
+| Document reading | Tesseract.js (English, Hindi), PDF.js, optional Gemini |
+| PDF | Flask, ReportLab, HarfBuzz for Hindi |
+| Data | Postgres or Supabase |
+| Telegram bot | n8n, Gemini |
+| Hosting files | Docker Compose, Caddy, Terraform (AWS) |
 
-### The state machine (the agent's soul)
+## 4. Agents
 
-What separates an agent from a chatbot is unprompted action over weeks. Every application advances through:
+Each agent has one job, a list of data it may read, a time limit and a log entry. Logs never contain message or document text.
 
-```
-discovered → eligible → docs_pending → ready → submitting
-        → awaiting_otp → submitted → acknowledged → under_review
-        → approved → disbursed
-```
+| Agent | Job | Needs permission for |
+|---|---|---|
+| Coordinator | Works out the language, intent and scheme, then calls the others | – |
+| Scheme research | Reads the scheme list; re-checks official pages | – |
+| Eligibility | Runs the rule engine | – |
+| Citizen profile | Loads saved answers | profile |
+| Document | Reads and classifies documents, readiness | documents |
+| Application preparation | Finds gaps, builds the plan | profile, documents, applications |
+| Application tracking | Lists applications | applications |
+| Rejection analysis | Matches a reason with rules and evidence | profile, documents, applications |
 
-Branches: `rejected → remediation → resubmitted` and `stalled → grievance_filed → escalated`.
+The language model never decides eligibility and never supplies scheme facts.
 
-Every transition is atomic and logged: a single Postgres function `transition(app_id, new_state, deadline, payload)` updates the row and inserts an event in one shot. The Sentinel cron sweeps for breached `deadline_at` values hourly and acts — sending reminders, drafting grievances, escalating.
+## 5. Scheme data
 
-### Why "scheme as config, not code" matters
+Schemes are rows in the database, not code. Each says how far it can be trusted:
 
-Each scheme is a row in the `schemes` table with a versioned JSONB config:
+| Label | Schemes | Meaning |
+|---|---|---|
+| `official_extract` | 13 | Written from search extracts of official pages, linked in the app. **A person should still open those pages and confirm.** |
+| `unverified` | 11 | Not confirmed, including the 10 remaining rows from Haq. Never shown as "you may be eligible". |
 
-```json
-{
-  "id": "rj_widow_pension",
-  "version": 1,
-  "name": {"en": "Widow Pension (Rajasthan)", "hi": "विधवा पेंशन (राजस्थान)"},
-  "benefit": {"type": "monthly_cash", "amount_inr": 1500},
-  "effort_score": 2,
-  "eligibility": {"all": [
-    {"field": "gender", "op": "eq", "value": "female"},
-    {"field": "marital_status", "op": "eq", "value": "widowed"},
-    {"field": "age", "op": "gte", "value": 18},
-    {"field": "annual_income", "op": "lte", "value": 48000},
-    {"field": "state", "op": "eq", "value": "RJ"}
-  ]},
-  "required_docs": [...],
-  "execution": {...},
-  "slas": {"acknowledge_days": 7, "decision_days": 45},
-  "appeal": {"route": "cpgrams", "grievance_dept": "..."}
-}
-```
+A deadline is shown only when a person has verified it; at present none are. After you confirm a scheme, set its `verification.status` to `verified`. `npm run check-sources` re-reads the linked pages and flags differences for review. It never edits rules.
 
-Onboarding a new scheme = `INSERT INTO schemes(id, version, config) VALUES (...)`. Adding scheme #500 means adding a config file, not engineering — the demo's most memorable moment is doing this live in 30 seconds.
+## 6. Eligibility engine
 
-## Repository layout
+`backend/src/engine/eligibility.js` is plain, deterministic code. Each rule passes, fails or is unknown, and unknown never counts as a pass.
 
-```
-haq/
-├── infra/              # Terraform — AWS EC2, VPC, security group, Elastic IP
-├── server/             # docker-compose.example.yml, Caddyfile.example, PDF service
-│   └── pdf_service/    # Flask + reportlab branded forms generator
-├── n8n_workflows/      # 5 n8n workflow JSONs (exported from live AWS deployment)
-├── db/                 # schema.sql, scheme_seed_pack.sql, demo_helpers.sql
-└── docs/               # PRODUCT.md, BUILD_GUIDE.md, architecture.svg
-```
+- **You may be eligible**: every rule we can check passes.
+- **More information needed**: nothing fails, but an answer is missing.
+- **Does not match known conditions**: a rule fails.
+- **Eligibility cannot be confirmed**: the scheme or one of its deciding rules is not confirmed.
 
-## Deploy your own
+## 7. Document reading
 
-You need:
-- An AWS account with credentials configured locally (`aws configure`)
-- A Supabase project (free tier is fine)
-- A Telegram bot token from `@BotFather`
-- A Gemini API key from `https://aistudio.google.com/apikey`
-- A DuckDNS subdomain pointing at the EC2 Elastic IP (free) — required for HTTPS
+The file's content decides its type, not its name. Text PDFs are read directly; photos and scans go through OCR on your own server. Gemini is used only if a key is set, the citizen agreed, and local reading was weak. Nothing counts as ready until the citizen confirms it. Only the last four Aadhaar digits are ever kept as a field.
 
-Then:
+An uploaded file itself is stored as it is, so the app suggests "I have this at home" for identity papers.
+
+## 8. Install
+
+You need Node.js 22, Python 3.10+ and Postgres 14+.
 
 ```bash
-# 1. Provision the EC2 instance
-cd infra
-terraform init
-terraform apply
-# Note the public IP from outputs. Update DuckDNS to point there.
-
-# 2. Apply the database schema
-# In Supabase SQL Editor, run:
-#   db/schema.sql
-#   db/scheme_seed_pack.sql
-
-# 3. SSH in and bring the stack up
-ssh -i infra/haq-key.pem ubuntu@<public_ip>
-# Copy server/ to ~/haq/ on the box.
-# Fill docker-compose.yml and Caddyfile from the .example files.
-docker compose up -d
-
-# 4. Import the workflows into n8n
-# Open https://<your-duckdns-subdomain>
-# Create owner account.
-# Import each "Haq *.json" file from n8n_workflows/.
-# Follow n8n_workflows/README.md for credential and Gemini-key wiring.
-
-# 5. Set the Telegram webhook
-# Use the Production URL shown by the Telegram Trigger node in Workflow 1.
+git clone https://github.com/ayushkumar9122006/LOKSATHI.git
+cd LOKSATHI
+createdb loksathi
+cp backend/.env.example backend/.env
+(cd backend && npm ci)
+(cd frontend && npm ci && npm run build)
+python3 -m venv .venv && .venv/bin/pip install -r server/pdf_service/requirements.txt
 ```
 
-Full step-by-step in [`infra/README.md`](infra/README.md), [`server/README.md`](server/README.md), [`n8n_workflows/README.md`](n8n_workflows/README.md), and [`db/README.md`](db/README.md).
+## 9. Configure
 
-## What's next (roadmap)
+Edit `backend/.env`. Every setting is explained in [`backend/.env.example`](backend/.env.example).
 
-This V0 proves the agentic loop end-to-end on one channel, one state, with 12 schemes. The product is built around a roadmap that the current stack extends cleanly.
+| Setting | Needed? |
+|---|---|
+| `DATABASE_URL` | Always |
+| `DOCUMENT_ENCRYPTION_KEY` | In production. Create with `openssl rand -hex 32` and back it up |
+| `PDF_SERVICE_URL` | Default `http://localhost:3200` |
+| `GEMINI_API_KEY` | Optional |
+| `ENABLE_DEMO` | `true` shows "Try a demo" with a made-up citizen |
 
-**V1 — next 7-15 days**
-- WhatsApp Business API (verified) replacing Telegram for distribution
-- Voice in & out (Bhashini ASR/TTS — pipeline already wired in Workflow 1, just needs the endpoint)
-- DigiLocker for document fetch
-- 100+ schemes across two states; the human-verify pipeline that turns scheme PDFs into configs at near-zero marginal cost
-- Tier-2 Playwright portal automation for one flagship scheme (Tier-3 PDF is the always-on fallback)
-- RTI auto-drafting alongside CPGRAMS
+## 10. Run
 
-**Scale — 1-2 months**
-- Multi-state coverage; the department-SLA dataset becomes a live bureaucracy map (the compounding moat)
-- **Layer 2 — Defend:** insurance claim appeals, consumer complaints, wrongful-rejection appeals
-- **Layer 3 — Grow:** MSME enablement for India's 63 million micro-businesses (Udyam, Mudra, FSSAI, GST basics)
-- Distribution at scale through SHGs, NGOs, MFIs, CSC networks — they bring trust, Haq brings the engine
-- The engine is country-agnostic: rules + forms + follow-ups exist everywhere benefits go unclaimed
+Create or update the database:
 
-## Design principles
+```bash
+cd backend && node --env-file=.env scripts/migrate.js
+```
 
-- **Act, don't inform.** Every feature must move an application forward, not just explain it.
-- **Voice-first, vernacular-first.** A user should never need to type or read English.
-- **Scheme-as-config, never scheme-as-code.** Scale is structural, not heroic.
-- **Deterministic where it matters.** LLMs explain and parse; rules engines decide eligibility. No hallucinated entitlements.
-- **Human-in-the-loop at the legal edge.** The citizen performs the final submit; the agent prepares, tracks, and drafts. Consent is logged, DPDP-aligned.
-- **Every failure makes the system smarter for all users.** Rejections feed playbooks; portal breakages heal once, globally.
+Start the PDF service (first terminal):
 
-## Business model (planned)
+```bash
+cd server/pdf_service && ../../.venv/bin/gunicorn -b 127.0.0.1:3200 app:app
+```
 
-**Free for citizens, always.** No commission on benefits, no sale of personal data.
+Start LOKSATHI (second terminal), then open http://localhost:8000:
 
-- Government & CSR contracts — states actively want scheme-utilisation numbers
-- NGO / MFI / SHG licensing — organisations pay per active beneficiary to give their members a tireless caseworker
-- MSME subscriptions (later) — compliance representation micro-businesses could never afford from a CA
+```bash
+cd backend && node --env-file=.env src/server.js
+```
 
-## Honest disclaimers
+While changing the interface, also run `npm run dev` in `frontend/`. To deploy, see [server/README.md](server/README.md). For the bot, see [n8n_workflows/README.md](n8n_workflows/README.md).
 
-- **V0 demo only.** Tier-2 live portal submission, real DigiLocker fetch, and voice in/out are wired but not all enabled — those are on the V1 list. Tier-3 (pre-filled PDF) is always-on and is what the current bot delivers.
-- **Aadhaar is masked.** Only the last 4 digits are ever stored. The full number is never extracted, never logged, never sent to any LLM.
-- **The bot is not a lawyer.** Generated grievance text is a draft the citizen reviews and files; final submission is the citizen's action.
+## 11. Test
 
-## Acknowledgements
+The API tests create and delete their own databases, so the Postgres user needs permission to do that.
 
-Built for the Far Away Hackathon, June 2026 · Theme: Agentic & Autonomous Systems.
+```bash
+cd backend && TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres npm test
+```
 
-Read the full product thinking in [`docs/PRODUCT.md`](docs/PRODUCT.md) and the build process in [`docs/BUILD_GUIDE.md`](docs/BUILD_GUIDE.md).
+```bash
+cd server/pdf_service && ../../.venv/bin/pip install pytest pypdf && ../../.venv/bin/python -m pytest
+```
 
-## License
+The browser test needs Playwright and LOKSATHI running with `ENABLE_DEMO=true`:
 
-MIT — see [`LICENSE`](LICENSE).
+```bash
+node e2e/demo.mjs
+```
+
+## 12. Screenshots
+
+| | |
+|---|---|
+| ![Recommendations](docs/screenshots/recommendations.png) | ![Scheme](docs/screenshots/scheme.png) |
+| ![Document check](docs/screenshots/document.png) | ![Preparation](docs/screenshots/prepare.png) |
+| ![Tracking](docs/screenshots/tracking.png) | ![Assistant in Hindi](docs/screenshots/assistant.png) |
+
+[Example PDF checklist](docs/screenshots/checklist.pdf) (made-up person)
+
+## 13. Known limitations
+
+- Scheme facts need a human check against the official pages (see section 5). The list is small.
+- No connection to any government portal: no submission, no live status.
+- Reminders appear inside the app. There is no SMS, email or push.
+- Web and Telegram accounts are separate.
+- No password reset yet, because no email service is set up.
+- Rate limits are kept in memory, so they suit a single server.
+- OCR struggles with handwriting and blurred photos.
+- Not tested live: Gemini, Telegram, a running n8n, Supabase, AWS and the Docker images.
+
+## 14. What could come next
+
+Human verification of every scheme, more Bihar schemes, password reset, SMS or WhatsApp reminders, linking Telegram with a web account, DigiLocker, voice input, more languages.
+
+## 15. Safety and privacy
+
+Passwords and session tokens are stored hashed, files are encrypted, and every record is checked against its owner. Citizens choose what the assistant may read, can download their data and can delete everything. LOKSATHI does not bypass CAPTCHA, OTP or logins, does not invent reference numbers, and does not send grievances. Report a security problem privately to the repository owner.
+
+## 16. Credits and license
+
+LOKSATHI is built on **Haq**, a Telegram welfare bot by the Haq Contributors: its scheme-as-configuration database, application state machine, n8n workflows, PDF service, Terraform files and the first version of the eligibility engine. The [original README](docs/HAQ_ORIGINAL_README.md), [product document](docs/PRODUCT.md) and [build guide](docs/BUILD_GUIDE.md) are kept.
+
+MIT License, copyright (c) 2026 Haq Contributors: see [LICENSE](LICENSE). Noto Sans Devanagari is under the [SIL Open Font License](server/pdf_service/fonts/OFL.txt); Mukta (via Fontsource) is also under the OFL.

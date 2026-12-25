@@ -39,3 +39,8 @@ Thumbs.db
 test_form.pdf
 preview-*.png
 *.log
+
+# LOKSATHI web app
+backend/data/
+frontend/dist/
+.pytest_cache/

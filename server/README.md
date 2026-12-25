@@ -1,45 +1,40 @@
-# Haq — Server (Docker stack on EC2)
+# LOKSATHI server
 
-Three containers behind a single Caddy reverse proxy: n8n (orchestration), pdf (Flask + reportlab PDF generator), caddy (auto-HTTPS via Let's Encrypt).
+Docker Compose runs four containers: `web` (API and web app), `pdf`, `n8n` (Telegram bot) and `caddy` (HTTPS). Only Caddy is reachable from outside.
 
-## Prerequisites
-- EC2 instance provisioned via `../infra/` (Docker pre-installed)
-- A Supabase project with the schema applied (see `../db/schema.sql`)
-- A DuckDNS (or any DNS) subdomain pointing at your EC2 Elastic IP, e.g. `haq.duckdns.org` — needed for HTTPS
+These files were checked but the images were not built or run in development. Try them on a test server first.
 
-## First-time setup on the server
+## You need
+- A server with Docker, for example from [`../infra/`](../infra/README.md)
+- A Postgres or Supabase database
+- Two hostnames pointing at the server: one for the web app, one for n8n
 
-1. SSH in:
+## Set up
+
+1. Clone the repository on the server (the web image is built from its root).
+2. Create the real settings. Both files are ignored by git.
    ```bash
-   ssh -i haq-key.pem ubuntu@<ec2_public_ip>
+   cd LOKSATHI/server && cp docker-compose.example.yml docker-compose.yml && cp Caddyfile.example Caddyfile
    ```
-2. Copy this `server/` directory to `~/haq/` on the EC2 box (e.g. via `scp -r server ubuntu@<ip>:~/haq` from your laptop).
-3. Copy the examples to real configs and fill in your values:
+3. Fill in the database, hostnames and `DOCUMENT_ENCRYPTION_KEY`. Create the key and keep a copy somewhere safe, because documents cannot be read without it:
    ```bash
-   cd ~/haq
-   cp docker-compose.example.yml docker-compose.yml
-   cp Caddyfile.example Caddyfile
-   nano docker-compose.yml    # fill Supabase host/user/password + your DNS subdomain
-   nano Caddyfile             # replace placeholder with your DNS subdomain
+   openssl rand -hex 32
    ```
-4. Bring it up:
+4. Supabase signs its certificate itself. Download it from the project's database settings, save it as `server/supabase-ca.crt`, and remove the `#` from the two marked lines in `docker-compose.yml`.
+5. Start:
    ```bash
-   docker compose up -d
-   ```
-5. Watch logs for Caddy obtaining the TLS certificate (~30 sec):
-   ```bash
-   docker compose logs caddy | grep certificate
+   docker compose up -d --build
    ```
 
-## Verify
-- `https://<your-subdomain>` → n8n login page (HTTPS green padlock)
-- `http://<ec2_public_ip>:3200/health` → `{"ok": true, "service": "haq-pdf", ...}`
+The web container updates the database each time it starts.
 
-## Next
-- Import the n8n workflows from `../workflows/` and follow `../workflows/README.md`.
-- Seed schemes via `../db/scheme_seed_pack.sql`.
+## Check
+- `https://YOUR_DOMAIN/api/health` answers `{"ok":true}`
+- `https://YOUR_N8N_DOMAIN` shows the n8n login
 
-## Stack notes
-- **n8n** stores all workflows/credentials/users in Supabase Postgres (configured via env vars).
-- **pdf** is a Flask service exposing `POST /fill` which returns a branded pre-filled PDF; it auto-pip-installs on first start.
-- **caddy** proxies `https://<subdomain>` → `n8n:5678` and handles Let's Encrypt automatically.
+## Look after
+- Back up the database, the `loksathi_documents` volume and the encryption key.
+- Leave `ENABLE_DEMO=false` on a public site unless you want visitors to create demo citizens.
+- Pin `n8nio/n8n` to a version you have tested.
+
+Next: [set up the Telegram workflows](../n8n_workflows/README.md).

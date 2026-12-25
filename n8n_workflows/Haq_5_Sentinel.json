@@ -23,7 +23,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT a.id AS application_id, a.state, a.app_number, a.user_id,\n  u.tg_chat_id AS chat_id, u.language,\n  s.id AS scheme_id, s.config->'name'->>'hi' AS scheme_hi, s.config->'name'->>'en' AS scheme_en,\n  (s.config->'slas'->>'decision_days')::int AS decision_days,\n  s.config->'appeal'->>'grievance_dept' AS grievance_dept,\n  (SELECT json_agg(json_build_object('at', e.created_at, 'kind', e.kind, 'payload', e.payload) ORDER BY e.created_at)\n   FROM events e WHERE e.application_id = a.id) AS event_log\nFROM applications a\nJOIN users u ON u.id = a.user_id\nJOIN schemes s ON s.id = a.scheme_id\nWHERE a.deadline_at < now()\n  AND a.state NOT IN ('disbursed', 'closed')\nLIMIT 25;",
+        "query": "SELECT a.id AS application_id, a.state, a.app_number, a.user_id,\n  u.tg_chat_id AS chat_id, u.language,\n  s.id AS scheme_id, s.config->'name'->>'hi' AS scheme_hi, s.config->'name'->>'en' AS scheme_en,\n  (s.config->'slas'->>'decision_days')::int AS decision_days,\n  s.config->'appeal'->>'grievance_dept' AS grievance_dept,\n  (SELECT json_agg(json_build_object('at', e.created_at, 'kind', e.kind, 'payload', e.payload) ORDER BY e.created_at)\n   FROM events e WHERE e.application_id = a.id) AS event_log\nFROM applications a\nJOIN users u ON u.id = a.user_id\nJOIN schemes s ON s.id = a.scheme_id\nWHERE a.deadline_at < now()\n  AND a.state NOT IN ('disbursed', 'closed', 'rejected')\n  AND u.tg_chat_id IS NOT NULL -- web-only citizens get reminders inside the web app\nORDER BY a.deadline_at\nLIMIT 25;",
         "options": {}
       },
       "name": "Find Breaches",
@@ -254,7 +254,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const j = $json;\nconst prompt = `Draft a formal CPGRAMS grievance in English from these facts only:\\nScheme: ${j.scheme_en}\\nDepartment: ${j.grievance_dept || 'concerned department'}\\nApplication number: ${j.app_number || 'not yet issued'}\\nStatutory decision window (days): ${j.decision_days || 45}\\nEvent log: ${JSON.stringify(j.event_log || [])}\\nStructure: applicant reference, scheme name, application number, date filed, statutory window, days elapsed, request for status and time-bound action. Polite, factual, no accusations. 150 words max. Output only the grievance text.`;\nreturn [{ json: { ...j, body: { contents: [{ parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 2000, thinkingConfig: { thinkingBudget: 0 } } } } }];"
+        "jsCode": "const j = $json;\nconst prompt = `Draft a formal CPGRAMS grievance in English from these facts only:\\nScheme: ${j.scheme_en}\\nDepartment: ${j.grievance_dept || 'concerned department'}\\nApplication number: ${j.app_number || 'not yet issued'}\\nExpected decision time in our records, not a statutory limit (days): ${j.decision_days || 45}\\nEvent log: ${JSON.stringify(j.event_log || [])}\\nStructure: applicant reference, scheme name, application number, date filed, days elapsed since filing, request for status and time-bound action. Polite, factual, no accusations. Do not cite any law or legal time limit. 150 words max. Output only the grievance text.`;\nreturn [{ json: { ...j, body: { contents: [{ parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 2000, thinkingConfig: { thinkingBudget: 0 } } } } }];"
       },
       "name": "Build Grievance",
       "type": "n8n-nodes-base.code",
@@ -268,7 +268,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=AQ...............",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=YOUR_GEMINI_API_KEY",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -308,7 +308,7 @@
     {
       "parameters": {
         "chatId": "={{ $json.chat_id }}",
-        "text": "=⚠️ Vibhag ne nirdharit samay mein aapke {{ $json.scheme_hi || $json.scheme_en }} aavedan par nirnay nahi liya. Maine aapki taraf se shikayat (grievance) ka masauda taiyaar kar diya hai:\n\n{{ $json.grievance_text }}\n\nIse darj karne ke liye 'HAAN' likhein. CPGRAMS link: https://pgportal.gov.in",
+        "text": "=⚠️ Hamare record ke hisaab se vibhag ne ab tak aapke {{ $json.scheme_hi || $json.scheme_en }} aavedan par nirnay nahi liya. Maine aapki taraf se shikayat (grievance) ka masauda taiyaar kar diya hai:\n\n{{ $json.grievance_text }}\n\nIse padh kar theek karein aur khud yahan darj karein: https://pgportal.gov.in",
         "additionalFields": {}
       },
       "name": "Send Grievance Draft",

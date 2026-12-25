@@ -1,2 +1,4 @@
-flask
-reportlab
+flask>=3.0,<4
+gunicorn>=22
+reportlab>=4.4
+uharfbuzz>=0.45

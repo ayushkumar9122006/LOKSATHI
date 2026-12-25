@@ -47,13 +47,20 @@ resource "aws_security_group" "haq" {
   vpc_id      = aws_vpc.haq.id
 
   dynamic "ingress" {
-    for_each = [22, 80, 443, 5678, 3200]
+    for_each = [80, 443] # n8n and the PDF service are reached only through Caddy / the Docker network
     content {
       from_port   = ingress.value
       to_port     = ingress.value
       protocol    = "tcp"
       cidr_blocks = ["0.0.0.0/0"]
     }
+  }
+  ingress {
+    description = "SSH"
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = [var.ssh_cidr]
   }
   egress {
     from_port   = 0
