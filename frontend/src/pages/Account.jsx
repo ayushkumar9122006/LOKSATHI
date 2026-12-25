@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useApp, useLoad, LANGUAGES } from '../context.jsx';
 import { api } from '../api.js';
 import { Async, Empty, ErrorBox, Ext, Field, Page, useAction } from '../components/ui.jsx';
@@ -21,11 +21,10 @@ const CONSENTS = [
 ];
 export function Settings() {
   const { t, lang, setLang, user, setUser, meta } = useApp();
-  const nav = useNavigate();
   const [del, setDel] = useState(false);
   const [pw, setPw] = useState('');
   const a = useAction();
-  const out = () => { setUser(null); nav('/'); };
+  const out = () => window.location.assign('/'); // full reload, so nothing private stays in memory on a shared phone
   return <Page title={{ en: 'Settings', hi: 'सेटिंग्स' }} lead={user.email || null}><ErrorBox error={a.error} />
     <h2>{t({ en: 'Language', hi: 'भाषा' })}</h2><div className="seg" role="group">{LANGUAGES.map(l => <button key={l.code} aria-pressed={lang === l.code} onClick={() => setLang(l.code)}>{l.name}</button>)}</div>
     <h2>{t({ en: 'Permissions', hi: 'अनुमतियाँ' })}</h2>{CONSENTS.filter(c => c[0] !== 'external_ai' || meta.external_ai).map(([k, l, why]) => <label className="tick big" key={k}><input type="checkbox" checked={user.consents[k]} disabled={a.busy} onChange={e => { const granted = e.target.checked; a.run(async () => { const r = await api('/consents', { method: 'PUT', body: { key: k, granted } }); setUser({ ...user, consents: r.consents }); }); }} /><span>{t(l)}<small>{t(why)}</small></span></label>)}

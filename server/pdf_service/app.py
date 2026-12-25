@@ -63,7 +63,7 @@ def para(text, size=10, bold=False, color="#1A1A2E", lead=1.5, **kw):
         # Shaping is only applied when the paragraph's own font is shapable.
         font = "Deva-Bold" if bold else "Deva"
     else:
-        body = escape(text.replace("\u20b9", "Rs. "))
+        body = escape(text.replace("(\u20b9)", "(Rs.)").replace("\u20b9", "Rs. "))
     style = ParagraphStyle("p", fontName=font, fontSize=size, leading=size * lead,
                            textColor=colors.HexColor(color), shaping=1 if hindi else 0, **kw)
     return Paragraph(body, style)
