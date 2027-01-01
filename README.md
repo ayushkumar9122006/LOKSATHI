@@ -213,7 +213,7 @@ GitHub runs all of these on every pull request, and builds the Docker image: see
 - No password reset yet, because no email service is set up.
 - Rate limits are kept in memory, so they suit a single server.
 - OCR struggles with handwriting and blurred photos.
-- Not tested live: Gemini, Telegram, a running n8n, Supabase, AWS and the Docker images.
+- Not tested live: Gemini, Telegram, a running n8n, Supabase, AWS and the complete Docker Compose stack. The web image alone is built and tested on every pull request.
 
 ## 14. What could come next
 

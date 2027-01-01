@@ -2,7 +2,7 @@
 
 Docker Compose runs four containers: `web` (API and web app), `pdf`, `n8n` (Telegram bot) and `caddy` (HTTPS). Only Caddy is reachable from outside.
 
-These files were checked but the images were not built or run in development. Try them on a test server first.
+The web image is built and tested on GitHub for every pull request. The four containers have not been run together, so try them on a test server first.
 
 ## You need
 - A server with Docker, for example from [`../infra/`](../infra/README.md)
