@@ -1,8 +1,12 @@
-# Haq — n8n Workflows
+# LOKSATHI Telegram workflows
 
- Five workflows orchestrate the entire agent. Import in dependency order; later workflows reference earlier ones via Execute-Sub-Workflow nodes.
+Five n8n workflows run the Telegram bot. They come from Haq and keep their `Haq_*` file names so existing installs can be matched up. Import in dependency order; later workflows reference earlier ones via Execute-Sub-Workflow nodes.
 
-+> The JSONs in this folder are exported from the live deployment running at the bot URL — Sub-workflow caller nodes already have their inputs mapped, "Attempt To Convert Types" toggled on, the eligibility engine annualization, and the PDF service URL set for in-container Docker networking. The wiring instructions below are still the cleanest reference if you're starting fresh.
+> The nodes were changed since they were exported from the live Haq bot. Their code and SQL are tested against Postgres in `backend/test/n8n.test.js`, but the workflows have not been run in a live n8n. Test with your own bot first, and run `scripts/migrate.js` before importing.
+
+**What changed:** SQL injection in the Profiler is fixed; "JAMA" / "जमा" marks an application as submitted; saying yes no longer creates duplicate or empty applications; Indian dates are read correctly; rejected and web-only applications get no Telegram reminders; the Matcher uses the shared engine.
+
+**Changing eligibility rules:** edit `backend/src/engine/eligibility.js`, run `npm run sync-engine` in `backend/`, then import `Haq_3_Matcher.json` again. Do not edit the engine inside n8n.
 
 | File | Workflow | Trigger | Responsibility |
 |---|---|---|---|

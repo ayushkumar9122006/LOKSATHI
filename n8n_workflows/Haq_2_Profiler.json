@@ -133,7 +133,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=AQ.................xxxxxxxxxxxx",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=YOUR_GEMINI_API_KEY",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -161,7 +161,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const ctx = $('Quality Gate').first().json;\nlet out = { doc_type: 'other', fields: {}, aadhaar_last4: null };\ntry {\n  const raw = $json.candidates?.[0]?.content?.parts?.[0]?.text || '';\n  out = JSON.parse(raw.replace(/```json|```/g, '').trim());\n} catch (e) {}\nconst f = out.fields || {};\nconst profile = {};\nif (f.name) profile.name = f.name;\nif (f.gender) profile.gender = String(f.gender).toLowerCase();\nif (f.district) profile.district = f.district;\nif (f.state) profile.state = f.state;\nif (f.category) profile.category = f.category;\nif (f.marital_status) profile.marital_status = String(f.marital_status).toLowerCase();\nif (f.annual_income) profile.annual_income = Number(f.annual_income);\nif (f.dob_or_age) {\n  const n = Number(f.dob_or_age);\n  if (!isNaN(n) && n > 0 && n < 120) profile.age = n;\n  else { const y = new Date(f.dob_or_age).getFullYear(); if (y > 1900) profile.age = new Date().getFullYear() - y; }\n}\nreturn [{ json: { chat_id: ctx.chat_id, doc_type: out.doc_type, doc_fields: f, aadhaar_last4: out.aadhaar_last4 || null, profile_patch: profile } }];"
+        "jsCode": "const ctx = $('Quality Gate').first().json;\nlet out = { doc_type: 'other', fields: {}, aadhaar_last4: null };\ntry {\n  const raw = $json.candidates?.[0]?.content?.parts?.[0]?.text || '';\n  out = JSON.parse(raw.replace(/```json|```/g, '').trim());\n} catch (e) {}\nconst f = out.fields || {};\nconst profile = {};\nif (f.name) profile.name = f.name;\nif (f.gender) profile.gender = String(f.gender).toLowerCase();\nif (f.district) profile.district = f.district;\nif (f.state) profile.state = f.state;\nif (f.category) profile.category = f.category;\nif (f.marital_status) profile.marital_status = String(f.marital_status).toLowerCase();\nconst income = Number(String(f.annual_income ?? '').replace(/[^0-9.]/g, ''));\nif (income > 0) profile.annual_income = income;\nif (f.dob_or_age) {\n  const n = Number(f.dob_or_age);\n  if (!isNaN(n) && n > 0 && n < 120) profile.age = n;\n  else {\n    // Indian documents print DD/MM/YYYY, which new Date() misreads. Store the date; the engine derives age.\n    const d = /(\\d{1,2})[\\/.\\-](\\d{1,2})[\\/.\\-](\\d{4})/.exec(String(f.dob_or_age));\n    const iso = d ? `${d[3]}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}` : (/^\\d{4}-\\d{2}-\\d{2}$/.exec(String(f.dob_or_age)) || [])[0];\n    if (iso && !isNaN(new Date(iso))) profile.dob = iso;\n  }\n}\n// Never keep a full Aadhaar number, even if the model returns one.\nconst mask = v => typeof v === 'string' ? v.replace(/\\d{4}[ -]?\\d{4}[ -]?(\\d{4})/g, 'XXXX-XXXX-$1') : v;\nfor (const k of Object.keys(f)) f[k] = mask(f[k]);\nif (profile.name) profile.name = mask(profile.name);\nout.aadhaar_last4 = /^\\d{4}$/.test(String(out.aadhaar_last4 || '')) ? String(out.aadhaar_last4) : null;\nconst typeMap = { income_cert: 'income_certificate', aadhaar: 'aadhaar_masked' };\nout.doc_type = typeMap[out.doc_type] || out.doc_type || 'other';\nconst patch_json = JSON.stringify(profile);\nconst fields_json = JSON.stringify({ ...f, aadhaar_last4: out.aadhaar_last4 });\nreturn [{ json: { patch_json, fields_json, chat_id: ctx.chat_id, doc_type: out.doc_type, doc_fields: f, aadhaar_last4: out.aadhaar_last4 || null, profile_patch: profile } }];"
       },
       "name": "Parse & Mask",
       "type": "n8n-nodes-base.code",
@@ -176,9 +176,9 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "WITH u AS (\n  UPDATE users SET profile = profile || '{{ JSON.stringify($json.profile_patch) }}'::jsonb\n  WHERE tg_chat_id = '{{ $json.chat_id }}' RETURNING id\n)\nINSERT INTO documents (user_id, doc_type, fields, quality_score)\nSELECT id, '{{ $json.doc_type }}', '{{ JSON.stringify({ ...$json.doc_fields, aadhaar_last4: $json.aadhaar_last4 }) }}'::jsonb, 1.0 FROM u\nRETURNING user_id;",
+        "query": "WITH u AS (\n  UPDATE users SET profile = profile || $1::jsonb\n  WHERE tg_chat_id = $2 RETURNING id\n)\nINSERT INTO documents (user_id, doc_type, fields, status, extraction_method)\nSELECT id, $3, $4::jsonb, 'needs_verification', 'gemini' FROM u\nRETURNING user_id;",
         "options": {
-          "queryReplacement": "="
+          "queryReplacement": "={{ $json.patch_json }},{{ $json.chat_id }},{{ $json.doc_type }},{{ $json.fields_json }}"
         }
       },
       "name": "Store Doc + Profile",
@@ -222,7 +222,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const j = $json;\nconst profile = j.profile || {};\nconst needed = (j.needed_fields || []).filter(Boolean);\nconst missing = needed.filter(f => profile[f] === undefined || profile[f] === null);\nconst qs = {\n  age: 'Aapki umar kitni hai?',\n  gender: 'Aap mahila hain ya purush?',\n  marital_status: 'Aapki vaivahik sthiti kya hai? (vivahit / vidhva / avivahit)',\n  annual_income: 'Aapke parivaar ki saalana aamdani lagbhag kitni hai?',\n  category: 'Aapki shreni kya hai? (GEN / OBC / SC / ST)',\n  district: 'Aap kis zile mein rehte hain?',\n  state: 'Aap kis rajya mein rehte hain?',\n  occupation: 'Aap kya kaam karte hain?',\n  daughter_marriage: 'Kya aapki beti ki shaadi anewale samay mein hai?',\n  breadwinner_died: 'Kya parivar ke mukhya kamane wale ka dehant ho gaya hai?',\n  disability: 'Kya aap ya parivar mein koi divyang hai?',\n  caring_for_orphan: 'Kya aap kisi anath ya zaruratmand bachche ki dekhbhal kar rahe hain?'\n};\nconst ask = missing.slice(0, 2).map(f => qs[f] || `Kripya bataiye: ${f}`);\nreturn [{ json: { user_id: j.user_id, chat_id: $('Parse & Mask').first().json.chat_id, has_gaps: ask.length > 0, question: ask.join('\\n') } }];"
+        "jsCode": "const j = $json;\nconst profile = j.profile || {};\nconst needed = (j.needed_fields || []).filter(Boolean);\n// Ask what every scheme needs first, then the rest; a known date of birth answers age.\nconst core = ['state', 'age', 'gender', 'occupation', 'annual_income', 'category', 'education_level'];\nconst has = f => (profile[f] !== undefined && profile[f] !== null && profile[f] !== '') || (f === 'age' && profile.dob);\nconst missing = core.filter(f => needed.includes(f) && !has(f));\nconst qs = {\n  age: 'Aapki umar kitni hai?',\n  gender: 'Aap mahila hain ya purush?',\n  marital_status: 'Aapki vaivahik sthiti kya hai? (vivahit / vidhva / avivahit)',\n  annual_income: 'Aapke parivaar ki saalana aamdani lagbhag kitni hai?',\n  category: 'Aapki shreni kya hai? (GEN / EWS / BC / EBC / OBC / SC / ST)',\n  district: 'Aap kis zile mein rehte hain?',\n  state: 'Aap kis rajya mein rehte hain?',\n  occupation: 'Aap kya kaam karte hain?',\n  education_level: 'Aapne kitni padhai ki hai? (10vi / 12vi / graduate)',\n  daughter_marriage: 'Kya aapki beti ki shaadi anewale samay mein hai?',\n  breadwinner_died: 'Kya parivar ke mukhya kamane wale ka dehant ho gaya hai?',\n  disability: 'Kya aap ya parivar mein koi divyang hai?',\n  caring_for_orphan: 'Kya aap kisi anath ya zaruratmand bachche ki dekhbhal kar rahe hain?'\n};\nconst ask = missing.slice(0, 2).map(f => qs[f] || `Kripya bataiye: ${f}`);\nreturn [{ json: { user_id: j.user_id, chat_id: $('Parse & Mask').first().json.chat_id, has_gaps: ask.length > 0, question: ask.join('\\n') } }];"
       },
       "name": "Gap Questions",
       "type": "n8n-nodes-base.code",

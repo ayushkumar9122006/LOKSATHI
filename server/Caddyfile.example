@@ -1,3 +1,10 @@
-YOUR_DOMAIN_OR_DUCKDNS_SUBDOMAIN {
+# The citizen web app
+YOUR_DOMAIN {
+    encode gzip
+    reverse_proxy web:8000
+}
+
+# n8n (Telegram bot). Keep it on its own hostname, separate from the web app.
+YOUR_N8N_DOMAIN {
     reverse_proxy n8n:5678
 }

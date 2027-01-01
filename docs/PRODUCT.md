@@ -1,3 +1,5 @@
+> **Historical document** from Haq, the project LOKSATHI grew from. Some features it describes were plans. For the current system see [ARCHITECTURE.md](ARCHITECTURE.md).
+
 Haq — Personal Institutional Agent	Agentic & Autonomous Systems
 
 **HAQ**

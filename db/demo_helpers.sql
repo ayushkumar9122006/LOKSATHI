@@ -1,6 +1,6 @@
 -- ============================================================
--- Haq — Demo helper snippets
--- Replace 1280704497 with your own Telegram chat_id everywhere below.
+-- LOKSATHI Telegram bot: demo helper snippets
+-- Replace YOUR_TEST_CHAT_ID with your own Telegram chat_id everywhere below.
 -- ============================================================
 
 
@@ -9,29 +9,29 @@
 DELETE FROM events
   WHERE application_id IN (
     SELECT id FROM applications
-    WHERE user_id IN (SELECT id FROM users WHERE tg_chat_id = '1280704497')
+    WHERE user_id IN (SELECT id FROM users WHERE tg_chat_id = 'YOUR_TEST_CHAT_ID')
   );
 
 DELETE FROM applications
-  WHERE user_id IN (SELECT id FROM users WHERE tg_chat_id = '1280704497');
+  WHERE user_id IN (SELECT id FROM users WHERE tg_chat_id = 'YOUR_TEST_CHAT_ID');
 
 DELETE FROM documents
-  WHERE user_id IN (SELECT id FROM users WHERE tg_chat_id = '1280704497');
+  WHERE user_id IN (SELECT id FROM users WHERE tg_chat_id = 'YOUR_TEST_CHAT_ID');
 
-UPDATE users SET profile = '{}' WHERE tg_chat_id = '1280704497';
+UPDATE users SET profile = '{}' WHERE tg_chat_id = 'YOUR_TEST_CHAT_ID';
 
 
 -- ---------- 2. Seed a stalled application (for the Sentinel demo) ----------
 -- Creates a widow-pension application that's 50 days old and 5 days past its
--- statutory decision deadline. Sentinel will pick it up on next run.
+-- recorded follow-up date. Sentinel will pick it up on next run.
 INSERT INTO applications (user_id, scheme_id, state, state_since, deadline_at, app_number, tier, meta)
 VALUES (
-  (SELECT id FROM users WHERE tg_chat_id = '1280704497'),
+  (SELECT id FROM users WHERE tg_chat_id = 'YOUR_TEST_CHAT_ID'),
   'rj_widow_pension',
   'under_review',
   now() - interval '50 days',
   now() - interval '5 days',
-  'RJ-WP-2026-001234',
+  'DEMO-NOT-REAL',
   3,
   '{"submitted_on":"2026-04-24","portal":"sso.rajasthan.gov.in"}'::jsonb
 )

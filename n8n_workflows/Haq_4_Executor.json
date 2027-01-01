@@ -153,7 +153,7 @@
         "chatId": "={{ $('Load Application').first().json.chat_id }}",
         "binaryData": true,
         "additionalFields": {
-          "caption": "Aapka aavedan form taiyaar hai ✅ Ise print karke, neeche hastakshar karke, apne najdeeki karyalay mein jama karein. Jama karne ke baad mujhe 'JAMA' likh kar batayein — main iski nigrani karunga."
+          "caption": "Aapka jaankari patra taiyaar hai ✅ Yeh sarkari form nahi hai. Isse dekh kar official portal ya karyalay mein form bharein aur jama karein. Jama karne ke baad 'JAMA' likh kar batayein — main yaad dilata rahunga."
         }
       },
       "name": "Send PDF",
