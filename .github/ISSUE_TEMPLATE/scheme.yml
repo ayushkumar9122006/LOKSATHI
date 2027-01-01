@@ -1,0 +1,20 @@
+name: Scheme correction or new scheme
+description: Fix a wrong detail, confirm a scheme, or suggest a new one
+labels: [scheme-data]
+body:
+  - type: input
+    id: scheme
+    attributes: { label: Scheme name }
+    validations: { required: true }
+  - type: input
+    id: source
+    attributes: { label: Official page, description: "A gov.in or nic.in address. We cannot use news sites, blogs or videos.", placeholder: "https://" }
+    validations: { required: true }
+  - type: input
+    id: date
+    attributes: { label: Date you read the page }
+    validations: { required: true }
+  - type: textarea
+    id: detail
+    attributes: { label: What should change?, description: Copy the exact sentence from the official page. }
+    validations: { required: true }

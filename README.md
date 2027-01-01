@@ -1,12 +1,26 @@
-# LOKSATHI
-
-**Making public services easier for everyone.** सबके लिए आसान सरकारी सेवाएँ।
+<p align="center"><img src="frontend/public/favicon.svg" width="88" alt=""></p>
+<h1 align="center">LOKSATHI</h1>
+<p align="center"><strong>Making public services easier for everyone.</strong><br>सबके लिए आसान सरकारी सेवाएँ।</p>
+<p align="center">
+  <a href="https://github.com/ayushkumar9122006/LOKSATHI/actions/workflows/ci.yml"><img src="https://github.com/ayushkumar9122006/LOKSATHI/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0f5c4a" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/languages-Hindi%20%2B%20English-f0b429" alt="Hindi and English">
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/contributions-welcome-0f5c4a" alt="Contributions welcome"></a>
+</p>
+<p align="center"><a href="#8-install">Install</a> · <a href="#12-screenshots">Screenshots</a> · <a href="docs/ARCHITECTURE.md">Architecture</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
 LOKSATHI helps people in Bihar find state and central government schemes, understand whether they may qualify, get their documents ready, and follow their application. It works in Hindi and English, on a phone or a computer.
 
 It is an independent helper, not a government website. It never submits an application: the citizen always does that on the official portal or at the office.
 
-![Dashboard](docs/screenshots/dashboard.png)
+![Home page](docs/screenshots/home.png)
+
+<p align="center">
+  <img src="docs/screenshots/mobile-home.png" width="24%" alt="Home page in Hindi on a phone">
+  <img src="docs/screenshots/mobile-dashboard.png" width="24%" alt="Next steps in Hindi on a phone">
+  <img src="docs/screenshots/mobile-scheme.png" width="24%" alt="Scheme details in Hindi on a phone">
+  <img src="docs/screenshots/mobile-prepare.png" width="24%" alt="Application preparation in Hindi on a phone">
+</p>
 
 ## 1. The problem
 
@@ -25,6 +39,18 @@ Many people miss benefits because the rules are scattered, the language is hard,
 - **Assistant** in Hindi, Hinglish and English.
 - **Action plan and notifications** based on your own applications and documents.
 - **Telegram bot**: the original n8n workflows, fixed and using the same eligibility engine.
+
+### How a citizen uses it
+
+```mermaid
+flowchart LR
+  A[Answer a few questions] --> B[See schemes and why they fit]
+  B --> C[Collect and check documents]
+  C --> D[Review and download the checklist]
+  D --> E[Submit on the official portal yourself]
+  E --> F[Record the status, get reminders]
+  F -- rejected --> G[Understand why, edit a letter]
+```
 
 ## 3. Architecture
 
@@ -164,13 +190,17 @@ The browser test needs Playwright and LOKSATHI running with `ENABLE_DEMO=true`:
 node e2e/demo.mjs
 ```
 
+GitHub runs all of these on every pull request, and builds the Docker image: see [`ci.yml`](.github/workflows/ci.yml).
+
 ## 12. Screenshots
 
 | | |
 |---|---|
-| ![Recommendations](docs/screenshots/recommendations.png) | ![Scheme](docs/screenshots/scheme.png) |
-| ![Document check](docs/screenshots/document.png) | ![Preparation](docs/screenshots/prepare.png) |
-| ![Tracking](docs/screenshots/tracking.png) | ![Assistant in Hindi](docs/screenshots/assistant.png) |
+| **Dashboard** ![Dashboard](docs/screenshots/dashboard.png) | **Recommendations** ![Recommendations](docs/screenshots/recommendations.png) |
+| **Scheme and eligibility** ![Scheme](docs/screenshots/scheme.png) | **Comparison** ![Comparison](docs/screenshots/compare.png) |
+| **Checking a document** ![Document check](docs/screenshots/document.png) | **Preparation** ![Preparation](docs/screenshots/prepare.png) |
+| **Tracking** ![Tracking](docs/screenshots/tracking.png) | **Rejection help** ![Rejection help](docs/screenshots/rejection.png) |
+| **Assistant in Hindi** ![Assistant in Hindi](docs/screenshots/assistant.png) | |
 
 [Example PDF checklist](docs/screenshots/checklist.pdf) (made-up person)
 
@@ -189,11 +219,15 @@ node e2e/demo.mjs
 
 Human verification of every scheme, more Bihar schemes, password reset, SMS or WhatsApp reminders, linking Telegram with a web account, DigiLocker, voice input, more languages.
 
-## 15. Safety and privacy
+## Safety and privacy
 
-Passwords and session tokens are stored hashed, files are encrypted, and every record is checked against its owner. Citizens choose what the assistant may read, can download their data and can delete everything. LOKSATHI does not bypass CAPTCHA, OTP or logins, does not invent reference numbers, and does not send grievances. Report a security problem privately to the repository owner.
+Passwords and session tokens are stored hashed, files are encrypted, and every record is checked against its owner. Citizens choose what the assistant may read, can download their data and can delete everything. LOKSATHI does not bypass CAPTCHA, OTP or logins, does not invent reference numbers, and does not send grievances. Report a security problem as described in [SECURITY.md](SECURITY.md).
 
-## 16. Credits and license
+## Contributing
+
+The most useful help right now is confirming scheme details against official pages, and no coding is needed for that. [CONTRIBUTING.md](CONTRIBUTING.md) explains how, along with code and Hindi improvements. Everyone is expected to follow the [code of conduct](CODE_OF_CONDUCT.md).
+
+## Credits and license
 
 LOKSATHI is built on **Haq**, a Telegram welfare bot by the Haq Contributors: its scheme-as-configuration database, application state machine, n8n workflows, PDF service, Terraform files and the first version of the eligibility engine. The [original README](docs/HAQ_ORIGINAL_README.md), [product document](docs/PRODUCT.md) and [build guide](docs/BUILD_GUIDE.md) are kept.
 

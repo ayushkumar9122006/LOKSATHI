@@ -1,0 +1,9 @@
+{
+  "name": "loksathi-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": { "test": "node demo.mjs", "screenshots": "node screenshots.mjs" },
+  "dependencies": { "playwright": "1.63.0" }
+}

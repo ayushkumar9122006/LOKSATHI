@@ -1,0 +1,6 @@
+version: 2
+updates:
+  - { package-ecosystem: npm, directory: /backend, schedule: { interval: monthly }, groups: { backend: { patterns: ["*"] } } }
+  - { package-ecosystem: npm, directory: /frontend, schedule: { interval: monthly }, groups: { frontend: { patterns: ["*"] } } }
+  - { package-ecosystem: pip, directory: /server/pdf_service, schedule: { interval: monthly } }
+  - { package-ecosystem: github-actions, directory: /, schedule: { interval: monthly } }
