@@ -16,5 +16,5 @@ body:
     validations: { required: true }
   - type: textarea
     id: detail
-    attributes: { label: What should change?, description: Copy the exact sentence from the official page. }
+    attributes: { label: "What should change?", description: "Copy the exact sentence from the official page." }
     validations: { required: true }
